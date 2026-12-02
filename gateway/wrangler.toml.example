@@ -1,0 +1,15 @@
+name = "sealix-gateway"
+main = "dist/worker.js"
+compatibility_date = "2026-11-01"
+
+[[kv_namespaces]]
+binding = "RUNS"
+id = "<your KV namespace id>"
+
+[vars]
+DAILY_RUNS = "10"
+MAX_TOKENS = "4000"
+ALLOWED_ORIGIN = "https://sealix.dev"
+
+# The Phala key is a secret, never a var:
+#   wrangler secret put PHALA_KEY

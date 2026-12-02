@@ -1,0 +1,10 @@
+{
+  "name": "sealix",
+  "version": "0.1.0",
+  "description": "Private AI agents behind closed doors: browser sealing, enclave verification and the Sealix gateway.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": { "test": "node test/client.test.mjs && node test/gateway.test.mjs", "build": "esbuild gateway/src/worker.js --bundle --format=esm --target=es2022 --outfile=gateway/dist/worker.js" },
+  "dependencies": { "@noble/curves": "1.4.0" },
+  "devDependencies": { "esbuild": "0.20.2" }
+}
