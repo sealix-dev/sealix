@@ -29,4 +29,8 @@ npm test
 
 [sealix.dev](https://sealix.dev) · [X @sealix_dev](https://x.com/sealix_dev)
 
+## Token
+
+Sealix on Robinhood Chain: `0xc13c87de2bbf3f4ef4c44e57446f76046bf536a5`
+
 MIT licensed.
