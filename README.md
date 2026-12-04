@@ -2,6 +2,8 @@
 
 [![Ownership verified on HEY](https://img.shields.io/badge/ownership-verified%20on%20HEY-2ea44f)](https://heyresearch.xyz/evidence/claim:5e9ab0df-713c-4867-a358-b8c8f77f47da)
 
+[![Sealix on HEY Research Lab](https://heyresearch.xyz/api/badge/sealix)](https://heyresearch.xyz/project/sealix?utm_source=badge&utm_medium=readme)
+
 The code behind [Sealix](https://sealix.dev): private AI agents behind closed doors.
 
 | Folder | What it is |
