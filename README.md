@@ -1,6 +1,6 @@
 # sealix
 
-[![Ownership verified on HEY](https://img.shields.io/badge/ownership-verified%20on%20HEY-2ea44f)](https://heyresearch.xyz/evidence/claim:5e9ab0df-713c-4867-a358-b8c8f77f47da)
+[[![Verified Builder on HEY](https://img.shields.io/badge/HEY-Verified%20Builder-2ea44f)](https://heyresearch.xyz/project/sealix)
 
 [![Sealix on HEY Research Lab](https://heyresearch.xyz/api/badge/sealix)](https://heyresearch.xyz/project/sealix?utm_source=badge&utm_medium=readme)
 
