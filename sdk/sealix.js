@@ -9,19 +9,14 @@
 // Works in Node.js 20+ and modern browsers (fetch + WebCrypto). One dependency: @noble/curves.
 import { x25519, ed25519 } from "@noble/curves/ed25519";
 import * as A from "./aci.js";
+import { SealixError, failed } from "./errors.js";
+export { SealixError, failed };
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 export const GATEWAY = "https://sealix-gateway.sealix-dev.workers.dev";
 export const ENCLAVE = "https://inference.phala.com/v1";
 const noble = { x25519, ed25519 };
 const ATT_TTL = 5 * 60 * 1000;
-
-export class SealixError extends Error {
-  constructor(message, { code = "error", status = 0, checks } = {}) { super(message); this.name = "SealixError"; this.code = code; this.status = status; if (checks) this.checks = checks; }
-}
-
-// Checks with ok === false block a run. ok === null are shown, not decided here (for example Intel's DCAP signature).
-export const failed = (checks) => checks.filter((c) => c.ok === false);
 
 export class Sealix {
   constructor({ apiKey, gateway = GATEWAY, enclave = ENCLAVE, fetch: f } = {}) {
@@ -138,3 +133,5 @@ export { anchorHash, find as findAnchor } from "./anchor.js";
 // Proof link: the whole receipt packed after "#", checked on sealix.dev/proof against the live enclave. Never holds a task or an answer.
 export { link as proofLink } from "./prooflink.js";
 export { A as aci };
+// Bring your own OffRouter key: the same sealed runs, paid through offrouter.org.
+export { OffRouter, OFFROUTER } from "./offrouter.js";

@@ -41,6 +41,8 @@ console.log(run.answer, run.verified);
 
 CLI: `sealix attest`, `sealix run "<task>" --file memo.txt`, `sealix verify <run-id>`. MCP server: `sealix-mcp`, with tools to attest, run, verify and list runs. See [sdk/README.md](sdk/README.md).
 
+Bring your own OffRouter key: `sealix offrouter run "<task>"` sends the same sealed run through [OffRouter](https://offrouter.org), paid with your own `off_sk_` key, or through their free demo with no key. The enclave proof is checked first, and the answer is opened on your machine.
+
 ## Links
 
 [sealix.dev](https://sealix.dev) · [X @sealix_dev](https://x.com/sealix_dev)

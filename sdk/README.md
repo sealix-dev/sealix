@@ -78,6 +78,33 @@ Add it to any MCP client (stdio):
 
 Tools: `sealix_attest`, `sealix_models`, `sealix_run` (task, optional local file up to 1 MB, instructions, model), `sealix_verify` (receipt checks, proof link, and the Robinhood Chain anchor if there is one), `sealix_runs`, `sealix_me`.
 
+## Bring your own OffRouter key
+
+Sealix can also send sealed runs through [OffRouter](https://offrouter.org), paid with your own `off_sk_` key. The flow is the same as with Sealix:
+
+1. Fetch OffRouter's enclave proof (`/v1/private/attestation`) with a fresh challenge, and check it with the Sealix checks. If any check fails, nothing is sent.
+2. Read the model's enclave name (`e2ee.model` in `/v1/models`). Every sealed field is bound to it.
+3. Seal each message on your machine and send it to `/v1/chat/completions`. With no key, it goes to OffRouter's free demo instead (one model, a few calls a day).
+4. If the enclave does not mark the answer as encrypted (`x-e2ee-applied`), the answer is not read. Otherwise it is opened on your machine.
+
+```js
+import { OffRouter } from "sealix";
+const or = new OffRouter({ apiKey: process.env.OFFROUTER_API_KEY }); // leave it out for the free demo
+const run = await or.run({ task: "Summarise this memo", maxTokens: 800 });
+console.log(run.answer, run.model, run.receiptUrl);
+```
+
+```
+sealix offrouter attest            # check OffRouter's enclave, no key needed
+sealix offrouter models            # models that take sealed messages
+sealix offrouter demo              # what the free demo has left today
+sealix offrouter run "<task>"      # --file, --system, --model, --max-tokens, --json
+```
+
+The key comes from the `OFFROUTER_API_KEY` environment variable only. It is sent only to offrouter.org, and it is never printed or returned by a tool. The MCP server adds three tools: `offrouter_attest`, `offrouter_models` and `offrouter_run`.
+
+OffRouter runs do not use the Sealix daily allowance, and they do not get a Sealix receipt. OffRouter's own receipt link (`x-offrouter-receipt-url`) is shown as it is given. Checking its signature is not done here yet.
+
 ## Honest limits
 
 - The text is sealed and opened on the machine that runs the SDK. An agent that calls `sealix_run` sees the answer, because it is the one asking.

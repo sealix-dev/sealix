@@ -158,7 +158,7 @@ let mid = 0; const rpc = (method, params) => new Promise((r) => { const id = ++m
 const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
 ok(init.result.serverInfo.name === "sealix", "mcp init");
 mcp.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
-const tl = await rpc("tools/list", {}); ok(tl.result.tools.map((t) => t.name).join() === "sealix_attest,sealix_models,sealix_run,sealix_verify,sealix_runs,sealix_me", "mcp tools");
+const tl = await rpc("tools/list", {}); ok(tl.result.tools.map((t) => t.name).join() === "sealix_attest,sealix_models,sealix_run,sealix_verify,sealix_runs,sealix_me,offrouter_attest,offrouter_models,offrouter_run", "mcp tools");
 let t = await rpc("tools/call", { name: "sealix_run", arguments: { task: "private memo", file: join(dir, "notes.txt"), model: "z-ai/glm-5.3" } });
 const txt = t.result.content[0].text; ok(!t.result.isError && txt.includes("I read: private memo") && txt.includes("Receipt checks passed"), "mcp run " + txt);
 ok(!txt.includes(KEY), "mcp never returns the key");

@@ -6,7 +6,7 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "test": "node test/client.test.mjs && node test/gateway.test.mjs && node test/sdk.test.mjs",
+    "test": "node test/client.test.mjs && node test/gateway.test.mjs && node test/sdk.test.mjs && node test/offrouter.test.mjs",
     "build": "esbuild gateway/src/worker.js --bundle --format=esm --target=es2022 --outfile=gateway/dist/worker.js",
     "test:live": "node test/sdk.test.mjs --live"
   },

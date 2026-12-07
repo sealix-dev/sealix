@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // sealix-mcp: Sealix as tools for any MCP client (stdio, newline-delimited JSON-RPC 2.0). No extra dependencies.
 // Text is sealed on this machine to the attested enclave; the answer is opened on this machine and handed to your agent.
-// The API key comes from SEALIX_API_KEY and is never returned in any tool result.
+// The API key comes from SEALIX_API_KEY (and OFFROUTER_API_KEY for the offrouter_ tools) and is never returned in any tool result.
 import { readFileSync, statSync } from "node:fs";
-import { Sealix, VERSION, proofLink, anchorHash, findAnchor } from "./sealix.js";
+import { Sealix, OffRouter, VERSION, proofLink, anchorHash, findAnchor } from "./sealix.js";
 
 const MAX_FILE = 1_000_000;
 const sx = new Sealix({ apiKey: process.env.SEALIX_API_KEY || undefined, gateway: process.env.SEALIX_GATEWAY || undefined, enclave: process.env.SEALIX_ENCLAVE || undefined });
+const or = new OffRouter({ apiKey: process.env.OFFROUTER_API_KEY || undefined, base: process.env.OFFROUTER_BASE || undefined });
 const lastRuns = new Map(); // run id -> { sent, received }, so verify can bind the receipt to the exact run
 
 const TOOLS = [
@@ -16,6 +17,9 @@ const TOOLS = [
   { name: "sealix_verify", description: "Fetch and check the enclave receipt of a run: ed25519 signature by the attested key, request and response hashes, verified confidential hardware. Also gives a shareable proof link and its Robinhood Chain anchor if one exists.", inputSchema: { type: "object", properties: { run_id: { type: "string" }, find_anchor: { type: "boolean", description: "Also look the receipt up on Robinhood Chain (slower)" } }, required: ["run_id"] } },
   { name: "sealix_runs", description: "List your past runs (ids, models, receipt ids). The gateway only stores ciphertext.", inputSchema: { type: "object", properties: {} } },
   { name: "sealix_me", description: "Runs used and left today for this API key's wallet.", inputSchema: { type: "object", properties: {} } },
+  { name: "offrouter_attest", description: "Bring your own OffRouter key: check OffRouter's enclave right now with a fresh random challenge, with the same checks Sealix uses. No key needed.", inputSchema: { type: "object", properties: {} } },
+  { name: "offrouter_models", description: "List the OffRouter models that take sealed messages, with each one's enclave name.", inputSchema: { type: "object", properties: {} } },
+  { name: "offrouter_run", description: "Run a private task through OffRouter, paid with your own OffRouter key (OFFROUTER_API_KEY), or the free demo without one. The task is sealed on this machine to OffRouter's attested enclave key after its proof is checked; the answer is opened here.", inputSchema: { type: "object", properties: { task: { type: "string" }, file: { type: "string", description: "Optional local text file to add (up to 1 MB), sealed with it" }, system: { type: "string" }, model: { type: "string", description: "Model id from offrouter_models; default: the first sealed model (or the demo's)" }, max_tokens: { type: "integer", minimum: 1, maximum: 4000 } }, required: ["task"] } },
 ];
 
 const mark = (c) => (c.ok === true ? "✓" : c.ok === false ? "✕" : "·");
@@ -42,6 +46,15 @@ async function call(name, a = {}) {
     let out = `${v.ok ? "Receipt checks passed" : "Receipt checks FAILED"}\n${lines(v.checks)}\nProof link: ${await proofLink(rc)}\nAnchor hash: ${await anchorHash(rc)}`;
     if (a.find_anchor) { const f = await findAnchor(rc); out += f.tx ? `\nAnchored on Robinhood Chain: tx ${f.tx}, block ${f.block}, by ${f.from}` : "\nNot anchored on Robinhood Chain yet (anchor it from sealix.dev/app, Receipts)."; }
     return out;
+  }
+  if (name === "offrouter_attest") { const r = await or.attest({ fresh: true }); return (r.ok ? "OffRouter enclave checks passed" : "OffRouter enclave checks FAILED") + "\n" + lines(r.checks); }
+  if (name === "offrouter_models") return (await or.sealedModels()).map((m) => `${m.id} (enclave name ${m.e2ee.model})`).join("\n") || "No sealed models listed.";
+  if (name === "offrouter_run") {
+    let task = String(a.task || "");
+    if (a.file) { const st = statSync(a.file); if (st.size > MAX_FILE) throw new Error("the file is larger than 1 MB"); task += `\n\n--- ${a.file} ---\n` + readFileSync(a.file, "utf8"); }
+    const r = await or.run({ task, system: a.system, model: a.model, maxTokens: a.max_tokens || 1500 });
+    const paid = r.paidWith === "demo" ? "free demo" + (r.demoRemaining != null ? `, ${r.demoRemaining} left today` : "") : r.chargeUsd != null ? "$" + r.chargeUsd : "paid with your key";
+    return `${r.answer || r.reasoning || "(empty answer)"}\n\n---\nsealed through OffRouter · ${r.model} · ${paid}\n✓ enclave proof checked before sending\n✓ answer opened on this machine${r.receiptUrl ? "\nReceipt: " + r.receiptUrl : ""}`;
   }
   throw new Error("unknown tool " + name);
 }

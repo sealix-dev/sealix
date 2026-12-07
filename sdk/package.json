@@ -1,15 +1,15 @@
 {
   "name": "sealix",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Sealix SDK, CLI and MCP server: private AI runs sealed on your machine to an attested Intel TDX enclave, with checked receipts.",
   "type": "module",
   "main": "sealix.js",
   "exports": { ".": "./sealix.js", "./aci": "./aci.js" },
   "bin": { "sealix": "cli.js", "sealix-mcp": "mcp.js" },
-  "files": ["sealix.js", "aci.js", "anchor.js", "prooflink.js", "cli.js", "mcp.js", "README.md", "LICENSE"],
+  "files": ["sealix.js", "errors.js", "offrouter.js", "aci.js", "anchor.js", "prooflink.js", "cli.js", "mcp.js", "README.md", "LICENSE"],
   "engines": { "node": ">=20" },
   "dependencies": { "@noble/curves": "1.4.0" },
-  "keywords": ["sealix", "confidential-ai", "tee", "intel-tdx", "e2ee", "attestation", "mcp", "private-ai"],
+  "keywords": ["sealix", "confidential-ai", "tee", "intel-tdx", "e2ee", "attestation", "mcp", "private-ai", "offrouter"],
   "license": "MIT",
   "homepage": "https://sealix.dev/docs/",
   "repository": { "type": "git", "url": "https://github.com/sealix-dev/sealix.git", "directory": "sdk" }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // sealix: sealed runs from a terminal. The API key comes from SEALIX_API_KEY only, never from arguments.
 import { readFileSync, writeFileSync } from "node:fs";
-import { Sealix, VERSION, proofLink, anchorHash } from "./sealix.js";
+import { Sealix, OffRouter, VERSION, proofLink, anchorHash } from "./sealix.js";
 
 const HELP = `sealix ${VERSION}: private AI runs from your terminal
 
@@ -17,7 +17,15 @@ const HELP = `sealix ${VERSION}: private AI runs from your terminal
   sealix verify <run-id>              fetch and check a run's receipt
   sealix verify --receipt <file.json> check a saved receipt
 
+  Bring your own OffRouter key (offrouter.org):
+  sealix offrouter attest             check OffRouter's enclave (no key needed)
+  sealix offrouter models             OffRouter models that take sealed messages
+  sealix offrouter demo               what the free demo has left today
+  sealix offrouter run "<task>"       sealed run paid with your OffRouter key
+      --file  --system  --model  --max-tokens  --json   (same as run)
+
   Set SEALIX_API_KEY to an slx_ key made at sealix.dev/app (Keys).
+  Set OFFROUTER_API_KEY to your off_sk_ key; without it, offrouter run uses the free demo.
   Text is sealed on this machine. The gateway only sees ciphertext.`;
 
 const argv = process.argv.slice(2), cmd = argv[0];
@@ -30,6 +38,7 @@ const show = (checks) => checks.map((c) => `  ${mark(c)} ${c.label}${c.detail ? 
 async function main() {
   if (!cmd || cmd === "help" || has("help") || cmd === "-h") return console.log(HELP);
   if (cmd === "version" || cmd === "-v") return console.log(VERSION);
+  if (cmd === "offrouter") return offrouter();
   const key = process.env.SEALIX_API_KEY || undefined;
   const sx = new Sealix({ apiKey: key, gateway: process.env.SEALIX_GATEWAY || undefined, enclave: process.env.SEALIX_ENCLAVE || undefined });
 
@@ -69,4 +78,32 @@ async function main() {
   }
   throw new Error("unknown command: " + cmd + "\n\n" + HELP);
 }
+function taskFrom(i) {
+  let task = pos[i] || "";
+  const file = flag("file");
+  if (file) task = (task ? task + "\n\n" : "") + `--- ${file} ---\n` + readFileSync(file, "utf8");
+  return task;
+}
+
+async function offrouter() {
+  const sub = pos[0];
+  const or = new OffRouter({ apiKey: process.env.OFFROUTER_API_KEY || undefined, base: process.env.OFFROUTER_BASE || undefined });
+  if (sub === "attest") { const a = await or.attest({ fresh: true }); console.log((a.ok ? "OffRouter enclave checks passed" : "OffRouter enclave checks FAILED") + "\n" + show(a.checks)); process.exitCode = a.ok ? 0 : 1; return; }
+  if (sub === "models") { for (const m of await or.sealedModels()) console.log(`  ${m.id}  (enclave name ${m.e2ee.model})`); return; }
+  if (sub === "demo") { const d = await or.demo(); console.log(`free demo: ${d.remaining} of ${d.daily_per_ip} calls left today, models ${(d.models || []).join(", ") || "none"}`); return; }
+  if (sub === "run") {
+    const task = taskFrom(1);
+    if (!task.trim()) throw new Error('give a task: sealix offrouter run "summarise this" --file notes.txt');
+    const r = await or.run({ task, system: flag("system"), model: flag("model"), maxTokens: Number(flag("max-tokens") || 1500) });
+    if (has("json")) return console.log(JSON.stringify({ answer: r.answer, reasoning: r.reasoning || undefined, model: r.model, enclave_model: r.enclaveModel, paid_with: r.paidWith, charge_usd: r.chargeUsd, demo_remaining: r.demoRemaining, receipt_url: r.receiptUrl, keyset: r.keyset }, null, 2));
+    console.log(r.answer || r.reasoning || "(empty answer)");
+    const bits = [r.model, r.paidWith === "demo" ? "free demo" + (r.demoRemaining != null ? ", " + r.demoRemaining + " left today" : "") : r.chargeUsd != null ? "$" + r.chargeUsd : "paid with your key"];
+    console.error(`\n— sealed through OffRouter · ${bits.join(" · ")}`);
+    console.error("  ✓ enclave proof checked before sending\n  ✓ answer opened on this machine with a one-time key");
+    if (r.receiptUrl) console.error("Receipt: " + r.receiptUrl);
+    return;
+  }
+  throw new Error("usage: sealix offrouter attest | models | demo | run \"<task>\"");
+}
+
 main().catch((e) => { console.error("sealix: " + (e.message || e)); if (e.checks) console.error(show(e.checks)); process.exitCode = 1; });
