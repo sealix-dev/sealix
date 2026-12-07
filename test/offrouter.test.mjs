@@ -18,7 +18,7 @@ const KEY = "off_sk_test_" + "a".repeat(32);
 const encPriv = x25519.utils.randomPrivateKey(), encPub = A.hex(x25519.getPublicKey(encPriv));
 const keyset = { not_after: Math.floor(Date.now() / 1000) + 86400, receipt_signing_keys: [], e2ee_public_keys: [{ key_id: "ek", algo: AL, public_key: encPub }], tls_public_keys: [], subject: null };
 const digest = "sha256:" + A.hex(await A.sha256(A.jcs(keyset)));
-const MODELS = [{ id: "open/model-a", e2ee: { version: "2", model: "enclave/model-a" } }, { id: "open/model-b", e2ee: { version: "2", model: "enclave/model-b" } }, { id: "plain/no-e2ee" }, { id: "img/x", type: "image", e2ee: { version: "2", model: "x" } }];
+const MODELS = [{ id: "open/model-a", e2ee: { version: "2", model: "enclave/model-a" } }, { id: "open/locked", e2ee: { version: "2", model: "open/locked" } }, { id: "open/model-b", e2ee: { version: "2", model: "enclave/model-b" } }, { id: "plain/no-e2ee" }, { id: "img/x", type: "image", e2ee: { version: "2", model: "x" } }];
 let debugBit = 0, applied = true, wires = [], seen = [], answerModel = null, chats = 0;
 
 async function attestation(nonce) {
@@ -32,11 +32,12 @@ const srv = http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x");
   if (u.pathname === "/v1/private/attestation") return json(res, 200, await attestation(u.searchParams.get("nonce")));
   if (u.pathname === "/v1/models") return json(res, 200, { data: MODELS });
-  if (u.pathname === "/v1/demo") return json(res, 200, { models: ["open/model-b"], remaining: 4, daily_per_ip: 5, max_tokens: 512, resets_at: "tomorrow" });
+  if (u.pathname === "/v1/demo") return json(res, 200, { models: ["open/locked", "open/model-b"], remaining: 4, daily_per_ip: 5, max_tokens: 512, resets_at: "tomorrow" });
   const demo = u.pathname === "/v1/demo/chat";
   if (!demo && u.pathname !== "/v1/chat/completions") return json(res, 404, { error: { message: "no" } });
   if (!demo && req.headers.authorization !== "Bearer " + KEY) return json(res, 401, { error: { code: "invalid_key", message: "Invalid API key" } });
   chats++; wires.push(b);
+  if (JSON.parse(b).model === "open/locked") return json(res, 400, { error: { message: "Locked is not end-to-end encrypted yet. Send the messages without encryption." } });
   const body = JSON.parse(b), h = req.headers, nonce = h["x-e2ee-nonce"], ts = Number(h["x-e2ee-timestamp"]);
   const ename = MODELS.find((m) => m.id === body.model)?.e2ee?.model;
   const plain = [];
@@ -65,7 +66,7 @@ let threw = null; try { new OffRouter({ apiKey: "sk-wrong" }); } catch (e) { thr
 const or = new OffRouter({ apiKey: KEY, base: BASE });
 ok(!JSON.stringify(or).includes(KEY) && !Object.keys(or).includes("apiKey"), "key is not enumerable");
 const att = await or.attest({ fresh: true }); ok(att.ok, "attest passes " + JSON.stringify(att.checks.filter((c) => c.ok === false)));
-ok((await or.sealedModels()).map((m) => m.id).join() === "open/model-a,open/model-b", "sealed models only");
+ok((await or.sealedModels()).map((m) => m.id).join() === "open/model-a,open/locked,open/model-b", "sealed models only");
 
 const SECRET = "Board notes: merger with Northwind closes in May";
 const r1 = await or.run({ task: SECRET, system: "Be brief.", model: "open/model-a", maxTokens: 200 });
@@ -81,6 +82,8 @@ const dm = new OffRouter({ base: BASE });
 const r2 = await dm.run({ task: "hello from the demo" });
 ok(r2.answer === "Read privately: hello from the demo" && r2.model === "open/model-b" && r2.paidWith === "demo" && r2.demoRemaining === 3, "demo run " + JSON.stringify(r2));
 ok(seen.at(-1).demo && seen.at(-1).body.max_tokens === undefined, "demo path, no max_tokens");
+ok(!wires.at(-2).includes("hello from the demo"), "the skipped model only saw ciphertext");
+threw = null; try { await dm.run({ task: "x", model: "open/locked" }); } catch (e) { threw = e; } ok(/not end-to-end encrypted/.test(threw?.message), "a model asked for by name is not swapped");
 
 // refusals
 const before = chats;

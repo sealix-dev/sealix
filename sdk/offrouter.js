@@ -32,6 +32,9 @@ export function sseChunks(text) {
   return out;
 }
 
+// OffRouter's answer when a model listed with an enclave name does not take sealed messages yet.
+const notSealable = (e) => e?.code === "e2ee_unsupported" || /not end[- ]to[- ]end encrypted/i.test(e?.message || "");
+
 export class OffRouter {
   constructor({ apiKey, base = OFFROUTER, fetch: f } = {}) {
     if (apiKey != null && apiKey !== "" && !/^off_sk_\S+$/.test(apiKey)) throw new SealixError("an OffRouter key starts with off_sk_ (get one at offrouter.org/dashboard)", { code: "bad_key" });
@@ -71,19 +74,30 @@ export class OffRouter {
   demo() { return this._get("/v1/demo"); }
 
   // One sealed run. Returns { answer, reasoning, finish, model, enclaveModel, receiptUrl, chargeUsd, demoRemaining, paidWith }.
+  // With no model given, it tries the sealed models in order (the demo's own models on the free demo) and skips any
+  // that OffRouter says does not take sealed messages yet. Nothing is ever sent unsealed.
   async run({ task, system, messages, model, maxTokens = 1500 } = {}) {
     if (!messages) {
       if (typeof task !== "string" || !task.trim()) throw new SealixError("task must be a non-empty string", { code: "bad_task" });
       messages = [...(system ? [{ role: "system", content: String(system) }] : []), { role: "user", content: task }];
     }
+    if (model) return this._run(messages, model, maxTokens);
     const demo = this.mode === "demo";
     const sealed = await this.sealedModels();
-    if (!model) {
-      const allowed = demo ? ((await this.demo().catch(() => null))?.models || []) : null;
-      model = (allowed ? sealed.find((m) => allowed.includes(m.id)) : sealed[0])?.id;
-      if (!model) throw new SealixError(demo ? "the free demo offers no sealed model right now" : "OffRouter lists no sealed model", { code: "model" });
+    const allowed = demo ? ((await this.demo().catch(() => null))?.models || []) : null;
+    const tries = (allowed ? sealed.filter((m) => allowed.includes(m.id)) : sealed).map((m) => m.id);
+    if (!tries.length) throw new SealixError(demo ? "the free demo offers no sealed model right now" : "OffRouter lists no sealed model", { code: "model" });
+    let last;
+    for (const id of tries.slice(0, 4)) {
+      try { return await this._run(messages, id, maxTokens); }
+      catch (e) { if (!notSealable(e)) throw e; last = e; }
     }
-    const entry = sealed.find((m) => m.id === model);
+    throw last;
+  }
+
+  async _run(messages, model, maxTokens) {
+    const demo = this.mode === "demo";
+    const entry = (await this.sealedModels()).find((m) => m.id === model);
     if (!entry) throw new SealixError(`${model} is not an OffRouter model that takes sealed messages`, { code: "e2ee_unsupported" });
     const att = await this.attest();
     if (!att.ok) throw new SealixError("OffRouter's enclave proof did not pass, nothing was sent", { code: "attestation", checks: att.checks });
