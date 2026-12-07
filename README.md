@@ -29,6 +29,18 @@ npm install
 npm test
 ```
 
+## SDK, CLI and MCP server
+
+[`sdk/`](sdk/) lets your own code, terminal or agent send sealed runs the same way the app does: check the enclave, seal on your machine, open the answer on your machine, check the receipt. One dependency, Node.js 20+ or a browser. Use an `slx_` API key from the app's Keys page.
+
+```js
+import { Sealix } from "sealix";
+const run = await new Sealix({ apiKey: process.env.SEALIX_API_KEY }).sealedRun({ task: "Summarise this memo", maxTokens: 1500 });
+console.log(run.answer, run.verified);
+```
+
+CLI: `sealix attest`, `sealix run "<task>" --file memo.txt`, `sealix verify <run-id>`. MCP server: `sealix-mcp`, with tools to attest, run, verify and list runs. See [sdk/README.md](sdk/README.md).
+
 ## Links
 
 [sealix.dev](https://sealix.dev) · [X @sealix_dev](https://x.com/sealix_dev)
